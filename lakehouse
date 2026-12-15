@@ -397,7 +397,9 @@ require_connect_mode() {
 export_spark_env() {
     export LAKEHOUSE_SPARK_MODE="$SPARK_MODE"
     if [ "$SPARK_MODE" = "connect" ]; then
-        export LAKEHOUSE_SPARK_REMOTE="$(get_spark_remote)"
+        # Don't clobber a remote supplied by .env / .env.azure (e.g. the Azure
+        # profile's sc://<aca-fqdn>:443 endpoint).
+        export LAKEHOUSE_SPARK_REMOTE="${LAKEHOUSE_SPARK_REMOTE:-$(get_spark_remote)}"
     fi
 }
 
@@ -413,7 +415,7 @@ check_service() {
     local service=$1
     local port=$2
     local name=$3
-    
+
     if nc -z localhost $port 2>/dev/null; then
         echo -e "${GREEN}✓${NC} $name (port $port)"
         return 0
@@ -819,6 +821,11 @@ cmd_logs() {
 # Test command
 cmd_test() {
     set +e  # Disable exit on error for tests
+    if [ "$LAKEHOUSE_PROFILE" = "azure" ]; then
+        header "AZURE POST-DEPLOY SMOKE TESTS"
+        bash "$PROJECT_ROOT/scripts/azure/smoke.sh" "$@"
+        return $?
+    fi
     header "RUNNING TESTS"
     local master_container=$(get_spark_master_container)
     local failures=0
@@ -1177,7 +1184,7 @@ cmd_setup() {
 
     # Step 1.1: Check for GNU tools, when on MacOS
 	if [ -f /usr/bin/sw_vers ]
-	then	
+	then
 		echo -e "\n${YELLOW}1.1. Checking for GNU tools when on MacOS...${NC}"
 		if ! check_gnutools_on_macos; then
 			echo -e "\n${RED}Please install GNU tools on MacOS before continuing.${NC}"
@@ -1431,7 +1438,7 @@ case ${1:-help} in
         cmd_start "${2:-all}"
         ;;
     logs)         cmd_logs "$2" ;;
-    test)         cmd_test ;;
+    test)         cmd_test "${@:2}" ;;
     producer)     cmd_producer ;;
     consumer)     cmd_consumer ;;
     testdata)     cmd_testdata "${@:2}" ;;
