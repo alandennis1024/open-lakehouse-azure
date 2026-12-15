@@ -155,6 +155,35 @@ This copies:
 ./lakehouse --profile azure preflight
 ```
 
+### 6. Smoke-test the deployed stack
+
+Once the Container Apps are up, `scripts/azure/smoke.sh` validates the
+deployment end-to-end. It prints an explicit `[PASS]`/`[FAIL]` per check and
+exits non-zero if anything fails, so it can gate demo runs or CI:
+
+```bash
+just azure-smoke                 # all checks
+just azure-smoke uc-rest mlflow  # a subset (see: scripts/azure/smoke.sh --list)
+./lakehouse --profile azure test # same checks via the lakehouse CLI
+```
+
+Checks run:
+
+| Check | What it proves |
+|-------|----------------|
+| `uc-rest` | `GET /api/2.1/unity-catalog/catalogs` returns 200 and lists the `unity` catalog |
+| `spark-connect` | `SHOW CATALOGS` succeeds over `LAKEHOUSE_SPARK_REMOTE` |
+| `mlflow` | `GET /api/2.0/mlflow/experiments/search` returns 200 |
+| `airflow` | `GET /api/v2/monitor/health` returns 200 with a `healthy` status |
+| `adls-roundtrip` | writes a small Parquet dataset to `abfs://<container>@<account>.dfs.core.windows.net/smoke-tests/roundtrip` through Spark Connect and reads it back |
+
+The Spark checks use the repo's Python environment (poetry env if present,
+otherwise `python3`) and require `pyspark[connect]` — run `./lakehouse setup`
+first if the interpreter is missing it. The ADLS round-trip leaves its small
+`smoke-tests/roundtrip` dataset in place (overwritten on each run); override
+the target with `AZURE_SMOKE_ADLS_URI` to use an `abfss://` URI or another
+path.
+
 ## just recipes
 
 | Recipe | Purpose |
@@ -166,6 +195,7 @@ This copies:
 | `just azure-generate-config --apply` | Generate and apply Azure profile files |
 | `just azure-destroy` | Tear down the Azure scaffold |
 | `just azure-runtime-build <image> [tag]` | Build and push a runtime image to ACR |
+| `just azure-smoke [checks...]` | Post-deploy smoke checks against the deployed endpoints |
 
 ## Configuration reference
 

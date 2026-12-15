@@ -14,6 +14,7 @@ help:
     @echo "  just azure-generate-config --apply  Generate and copy to active locations"
     @echo "  just azure-runtime-build <image> [tag]  Build and push a runtime image to ACR"
     @echo "    images: mlflow-azure, unity-catalog-azure, spark-connect-azure, airflow-azure"
+    @echo "  just azure-smoke [checks...]        Post-deploy smoke checks (UC, Spark, MLflow, Airflow, ADLS)"
     @echo ""
     @echo "Local recipes:"
     @echo "  just setup                          Run ./lakehouse setup"
@@ -53,6 +54,13 @@ azure-runtime-build image tag="latest":
     fi
     docker build -t "${AZURE_ACR_LOGIN_SERVER}/lakehouse/{{image}}:{{tag}}" "docker/azure/{{image}}"
     docker push "${AZURE_ACR_LOGIN_SERVER}/lakehouse/{{image}}:{{tag}}"
+
+# Azure smoke — post-deploy validation of the deployed stack
+# Runs all checks by default; pass names to run a subset:
+#   just azure-smoke
+#   just azure-smoke uc-rest mlflow
+azure-smoke *args:
+    bash scripts/azure/smoke.sh {{args}}
 
 # Local setup
 setup:
