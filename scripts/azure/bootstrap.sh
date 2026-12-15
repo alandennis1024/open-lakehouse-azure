@@ -49,6 +49,59 @@ EOF
 
 echo "Created $TFVARS_FILE"
 
+# ---------------------------------------------------------------------------
+# Provision Azure AD service principal + Storage Blob Data Contributor RBAC
+# ---------------------------------------------------------------------------
+SP_NAME="lakehouse-sp"
+
+# Skip provisioning when the caller already supplied credentials, when az is
+# absent, or when az is unauthenticated — binary presence alone is not enough.
+if [[ -n "${AZURE_SP_CLIENT_ID:-}" && -n "${AZURE_SP_CLIENT_SECRET:-}" ]]; then
+  echo "AZURE_SP_CLIENT_ID/SECRET already set; skipping service principal provisioning."
+elif ! command -v az &>/dev/null; then
+  echo "az CLI not found; skipping service principal provisioning."
+elif ! az account show &>/dev/null; then
+  echo "az CLI not authenticated; skipping service principal provisioning."
+else
+  # Idempotent: reuse the SP if it already exists.
+  EXISTING_SP=$(az ad sp show --id "https://${SP_NAME}.onmicrosoft.com" 2>/dev/null || true)
+  if [[ -n "$EXISTING_SP" ]]; then
+    echo "Service principal already exists, reusing appId..."
+    AZURE_SP_CLIENT_ID=$(echo "$EXISTING_SP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('appId',''))" 2>/dev/null || echo "")
+    # Secrets are not retrievable from an existing SP — keep any provided value.
+    AZURE_SP_CLIENT_SECRET="${AZURE_SP_CLIENT_SECRET:-}"
+  else
+    echo "Creating Azure AD service principal: $SP_NAME"
+    SP_RESULT=$(az ad sp create-for-rbac --name "$SP_NAME" 2>/dev/null || true)
+    AZURE_SP_CLIENT_ID=$(echo "$SP_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin).get('appId',''))" 2>/dev/null || echo "")
+    AZURE_SP_CLIENT_SECRET=$(echo "$SP_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin).get('password',''))" 2>/dev/null || echo "")
+    if [[ -z "$AZURE_SP_CLIENT_ID" ]]; then
+      echo "WARNING: service principal creation failed; continuing without SP credentials."
+    fi
+  fi
+  # Grant the SP a data-plane role on the ADLS account — without this, both UC
+  # OSS adls.* access and Spark ABFS IO get 403s. The account only exists after
+  # terraform apply, so this is best-effort here; re-run bootstrap post-apply.
+  if [[ -n "${AZURE_SP_CLIENT_ID:-}" && -n "${AZURE_STORAGE_ACCOUNT_NAME:-}" ]]; then
+    STORAGE_ID=$(az storage account show --name "$AZURE_STORAGE_ACCOUNT_NAME" --query id -o tsv 2>/dev/null || true)
+    if [[ -n "$STORAGE_ID" ]]; then
+      if az role assignment create --assignee "$AZURE_SP_CLIENT_ID" \
+          --role "Storage Blob Data Contributor" --scope "$STORAGE_ID" &>/dev/null; then
+        echo "Granted Storage Blob Data Contributor on $AZURE_STORAGE_ACCOUNT_NAME"
+      else
+        echo "NOTE: could not grant Storage Blob Data Contributor (may already exist or lack permissions)."
+      fi
+    else
+      echo "NOTE: storage account $AZURE_STORAGE_ACCOUNT_NAME not found yet — re-run bootstrap after terraform apply to grant the SP role."
+    fi
+  fi
+fi
+
+# Export the SP variables for the remainder of the script
+export AZURE_SP_CLIENT_ID
+export AZURE_SP_CLIENT_SECRET
+export AZURE_TENANT_ID="${AZURE_TENANT_ID:-}"
+
 # If the required Azure runtime variables are present, seed a skeleton .env.azure
 # so the user can fill in the remaining values after terraform apply.
 ENV_AZURE_FILE="$ROOT_DIR/.env.azure"
