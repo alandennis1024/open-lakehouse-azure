@@ -89,8 +89,8 @@ The Container Apps expect MLflow, Unity Catalog, Spark Connect, and Airflow imag
 the deployed ACR. Build and push them before applying the runtime layer:
 
 ```bash
-just azure-runtime-build mlflow-azure 3.13.0
-just azure-runtime-build unity-catalog-azure v0.4.1
+just azure-runtime-build mlflow-azure 3.14.0
+just azure-runtime-build unity-catalog-azure v0.5.0
 just azure-runtime-build spark-connect-azure v0.1.0
 just azure-runtime-build airflow-azure v0.1.0
 ```

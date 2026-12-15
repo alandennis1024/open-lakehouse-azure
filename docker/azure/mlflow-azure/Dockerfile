@@ -4,7 +4,7 @@
 # PostgreSQL client used by the entrypoint to wait for Azure Database for
 # PostgreSQL Flexible Server.
 
-FROM ghcr.io/mlflow/mlflow:v3.13.0-full
+FROM ghcr.io/mlflow/mlflow:v3.14.0-full
 
 USER root
 

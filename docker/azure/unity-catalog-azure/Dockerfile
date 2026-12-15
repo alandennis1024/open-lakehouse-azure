@@ -4,7 +4,7 @@
 # environment variables so the container can be configured at runtime with
 # Azure PostgreSQL and ADLS Gen2 settings.
 
-FROM newfrontdocker/unitycatalog:v0.4.1
+FROM unitycatalog/unitycatalog:v0.5.0
 
 USER root
 
