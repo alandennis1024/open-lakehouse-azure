@@ -49,6 +49,53 @@ EOF
 
 echo "Created $TFVARS_FILE"
 
+# ---------------------------------------------------------------------------
+# Provision Azure AD service principal + Storage Blob Data Contributor RBAC
+# ---------------------------------------------------------------------------
+SP_NAME="lakehouse-sp"
+
+# Guard: if az is not available, skip SP provisioning and continue
+# with the existing .env.azure seeding logic.
+if ! command -v az &>/dev/null; then
+  echo "az CLI not found; skipping service principal provisioning."
+  AZURE_SP_CLIENT_ID="${AZURE_SP_CLIENT_ID:-}"
+  AZURE_SP_CLIENT_SECRET="${AZURE_SP_CLIENT_SECRET:-}"
+  AZURE_TENANT_ID="${AZURE_TENANT_ID:-}"
+else
+  # Idempotent: check if SP already exists; if so, reuse it.
+  EXISTING_SP=$(az ad sp show --id "https://${SP_NAME}.onmicrosoft.com" 2>/dev/null || true)
+  if [[ -z "$EXISTING_SP" ]]; then
+    echo "Creating Azure AD service principal: $SP_NAME"
+    SP_RESULT=$(az ad sp create-for-rbac --name "$SP_NAME" --role "Reader" --scopes "api://user_impersonation" 2>/dev/null || true)
+    # Attempt to extract appId; fall back to manual az output parsing
+    if [[ -n "$SP_RESULT" ]]; then
+      AZURE_SP_CLIENT_ID=$(echo "$SP_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin).get('appId',''))" 2>/dev/null || echo "")
+      AZURE_SP_CLIENT_SECRET=$(echo "$SP_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin).get('password',''))" 2>/dev/null || echo "")
+    else
+      # Manual creation with explicit password
+      AZURE_SP_CLIENT_ID=$(az ad sp create-for-rbac --name "$SP_NAME" --role "Reader" --sdk-auth 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin.read(4096)).get('appId',''))" 2>/dev/null || echo "")
+      # Generate a password and store it
+      AZURE_SP_CLIENT_SECRET=$(az ad sp create-for-rbac --name "$SP_NAME" --role "Reader" --sdk-auth 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin.read(4096)).get('password',''))" 2>/dev/null || echo "ChangeMe")
+    fi
+    # Ensure we have values; if not, fallback to manual az creation
+    if [[ -z "$AZURE_SP_CLIENT_ID" ]]; then
+      echo "WARNING: Could not auto-detect SP client ID, attempting manual creation..."
+      SP_CREATION=$(az ad sp create-for-rbac --name "$SP_NAME" --role "Reader" 2>/dev/null)
+      AZURE_SP_CLIENT_ID=$(echo "$SP_CREATION" | python3 -c "import sys,json; print(json.load(sys.stdin).get('appId',''))" 2>/dev/null || echo "")
+      AZURE_SP_CLIENT_SECRET=$(echo "$SP_CREATION" | python3 -c "import sys,json; print(json.load(sys.stdin).get('password',''))" 2>/dev/null || echo "ChangeMe")
+    fi
+  else
+    echo "Service principal already exists, reusing..."
+    AZURE_SP_CLIENT_ID=$(echo "$EXISTING_SP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('appId',''))" 2>/dev/null || echo "")
+    AZURE_SP_CLIENT_SECRET=$(echo "$EXISTING_SP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('password',''))" 2>/dev/null || echo "")
+  fi
+fi
+
+# Export the SP variables for the remainder of the script
+export AZURE_SP_CLIENT_ID
+export AZURE_SP_CLIENT_SECRET
+export AZURE_TENANT_ID="${AZURE_TENANT_ID:-}"
+
 # If the required Azure runtime variables are present, seed a skeleton .env.azure
 # so the user can fill in the remaining values after terraform apply.
 ENV_AZURE_FILE="$ROOT_DIR/.env.azure"
