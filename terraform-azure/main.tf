@@ -19,8 +19,8 @@ provider "azurerm" {
 
 locals {
   container_app_environment_name = "${var.project_name}-${var.environment}-cae"
-  mlflow_image                   = coalesce(var.mlflow_image, "${azurerm_container_registry.lakehouse.login_server}/lakehouse/mlflow-azure:3.13.0")
-  unity_catalog_image            = coalesce(var.unity_catalog_image, "${azurerm_container_registry.lakehouse.login_server}/lakehouse/unity-catalog-azure:v0.4.1")
+  mlflow_image                   = coalesce(var.mlflow_image, "${azurerm_container_registry.lakehouse.login_server}/lakehouse/mlflow-azure:3.14.0")
+  unity_catalog_image            = coalesce(var.unity_catalog_image, "${azurerm_container_registry.lakehouse.login_server}/lakehouse/unity-catalog-azure:v0.5.0")
   spark_connect_image            = coalesce(var.spark_connect_image, "${azurerm_container_registry.lakehouse.login_server}/lakehouse/spark-connect-azure:v0.1.0")
   airflow_image                  = coalesce(var.airflow_image, "${azurerm_container_registry.lakehouse.login_server}/lakehouse/airflow-azure:v0.1.0")
   airflow_fernet_key             = replace(replace(random_bytes.airflow_fernet_key.base64, "+", "-"), "/", "_")

@@ -40,10 +40,13 @@ azure-generate-config *args:
     bash scripts/azure/generate-config.sh {{args}}
 
 # Azure runtime build — build and push a runtime image to ACR
-# Usage: just azure-runtime-build mlflow-azure 3.13.0
-#        just azure-runtime-build unity-catalog-azure v0.4.1
+# Usage: just azure-runtime-build mlflow-azure 3.14.0
+#        just azure-runtime-build unity-catalog-azure v0.5.0
 #        just azure-runtime-build spark-connect-azure v0.1.0
 #        just azure-runtime-build airflow-azure v0.1.0
+# Images are stamped with OCI labels (org.opencontainers.image.*) recording the
+# git revision and UTC build time so a deployed image can be traced back to the
+# exact source tree that produced it.
 azure-runtime-build image tag="latest":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -51,7 +54,16 @@ azure-runtime-build image tag="latest":
         echo "AZURE_ACR_LOGIN_SERVER is not set. Run: just azure-generate-config" >&2
         exit 1
     fi
-    docker build -t "${AZURE_ACR_LOGIN_SERVER}/lakehouse/{{image}}:{{tag}}" "docker/azure/{{image}}"
+    rev="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    built_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    # Build context is the repo root: the Dockerfiles COPY docker/azure/<image>/...
+    docker build \
+        -f "docker/azure/{{image}}/Dockerfile" \
+        --label "org.opencontainers.image.revision=${rev}" \
+        --label "org.opencontainers.image.created=${built_at}" \
+        --label "org.opencontainers.image.source=https://github.com/alandennis1024/open-lakehouse-azure" \
+        -t "${AZURE_ACR_LOGIN_SERVER}/lakehouse/{{image}}:{{tag}}" \
+        .
     docker push "${AZURE_ACR_LOGIN_SERVER}/lakehouse/{{image}}:{{tag}}"
 
 # Local setup

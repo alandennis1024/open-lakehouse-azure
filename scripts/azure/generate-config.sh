@@ -240,7 +240,7 @@ generate_spark_azure() {
         echo "spark.sql.sources.default                 delta"
         echo ""
         echo "# Required JARs: add hadoop-azure to the local set."
-        echo "spark.jars  /opt/spark/jars-extra/iceberg-spark-runtime-4.0_2.13-1.10.0.jar,/opt/spark/jars-extra/delta-spark_2.13-4.2.0.jar,/opt/spark/jars-extra/delta-storage-4.2.0.jar,/opt/spark/jars-extra/unitycatalog-spark_2.13-0.3.0.jar,/opt/spark/jars-extra/unitycatalog-client-0.3.0.jar,/opt/spark/jars-extra/hadoop-azure-3.4.1.jar,/opt/spark/jars-extra/hadoop-azure-datalake-3.4.1.jar"
+        echo "spark.jars  /opt/spark/jars-extra/iceberg-spark-runtime-4.0_2.13-1.10.0.jar,/opt/spark/jars-extra/delta-spark_2.13-4.3.1.jar,/opt/spark/jars-extra/delta-storage-4.3.1.jar,/opt/spark/jars-extra/unitycatalog-spark_2.13-0.4.1.jar,/opt/spark/jars-extra/unitycatalog-client-0.5.1.jar,/opt/spark/jars-extra/unitycatalog-hadoop-0.5.1.jar,/opt/spark/jars-extra/hadoop-azure-3.4.1.jar,/opt/spark/jars-extra/hadoop-azure-datalake-3.4.1.jar"
     } > "${SPARK_AZURE}"
 }
 

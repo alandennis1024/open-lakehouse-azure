@@ -15,8 +15,8 @@ layer in `terraform-azure/`.
 After running `just azure-generate-config` (which sets `AZURE_ACR_LOGIN_SERVER`):
 
 ```bash
-just azure-runtime-build mlflow-azure 3.13.0
-just azure-runtime-build unity-catalog-azure v0.4.1
+just azure-runtime-build mlflow-azure 3.14.0
+just azure-runtime-build unity-catalog-azure v0.5.0
 just azure-runtime-build spark-connect-azure v0.1.0
 just azure-runtime-build airflow-azure v0.1.0
 ```

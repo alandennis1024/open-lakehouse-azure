@@ -15,6 +15,8 @@ dependencies = [
     "numpy (>=1.26.0,<3.0.0)",
     "pandas (>=2.2.0,<3.0.0)",
     "scipy (>=1.11.0,<2.0.0)",
+    "boto3 (>=1.34.0,<2.0.0)",
+    "requests (>=2.31.0,<3.0.0)",
 ]
 
 [project.optional-dependencies]
@@ -110,6 +112,11 @@ markers = [
     "file_formats: mark test for file format sources",
     "table_formats: mark test for table format sources",
     "streaming: mark test for streaming sources",
+    "merge: mark test as part of the CP merge / lifecycle work (PR #0+)",
+    "storage: mark test as storage/object-store focused",
+    "network: mark test as networking focused",
+    "dashboard: mark test as dashboard focused",
+    "sharing: mark test as Delta Sharing focused",
 ]
 addopts = [
     "-v",
@@ -124,4 +131,3 @@ filterwarnings = [
 [tool.bandit]
 exclude_dirs = ["tests", "notebooks", ".venv"]
 skips = ["B101"]  # Skip assert warnings in non-test code
-
